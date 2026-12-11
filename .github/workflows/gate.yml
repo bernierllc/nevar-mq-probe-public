@@ -1,8 +1,8 @@
 # Probe stand-ins for the guard (main-via-staging.yml) and Review Gate, both pull_request_target like the real
-# ones, plus merge_group so they report on the queue's merge commit. A PR labelled "deny" fails both.
+# ones (public copy: pull_request, because GitHub blocks pull_request_target on new public repos by default), plus merge_group so they report on the queue's merge commit. A PR labelled "deny" fails both.
 name: gate
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
   merge_group:
 permissions:
