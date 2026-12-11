@@ -1,0 +1,68 @@
+# Probe stand-ins for the guard (main-via-staging.yml) and Review Gate, both pull_request_target like the real
+# ones, plus merge_group so they report on the queue's merge commit. A PR labelled "deny" fails both.
+name: gate
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  merge_group:
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: resolve PR and decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MG_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          MG_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+          MG_BASE_REF: ${{ github.event.merge_group.base_ref }}
+          MG_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = merge_group ]; then
+            PR=$(printf '%s' "$MG_HEAD_REF" | sed -nE 's#^refs/heads/gh-readonly-queue/.+/pr-([0-9]+)-[0-9a-f]{40}$#\1#p')
+            [ -n "$PR" ] || { echo "cannot parse PR from $MG_HEAD_REF"; exit 1; }
+            echo "merge_group head_ref=$MG_HEAD_REF head_sha=$MG_HEAD_SHA base_ref=$MG_BASE_REF base_sha=$MG_BASE_SHA pr=$PR"
+          else
+            PR=$PR_NUMBER
+            echo "pull_request_target pr=$PR head=$PR_HEAD"
+          fi
+          labels=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name')
+          echo "labels: $labels"
+          if printf '%s\n' "$labels" | grep -qx deny; then echo "DENY pr=$PR"; exit 1; fi
+          echo "ALLOW pr=$PR"
+  review-gate:
+    name: Review Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: resolve PR and decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MG_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          MG_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+          MG_BASE_REF: ${{ github.event.merge_group.base_ref }}
+          MG_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = merge_group ]; then
+            PR=$(printf '%s' "$MG_HEAD_REF" | sed -nE 's#^refs/heads/gh-readonly-queue/.+/pr-([0-9]+)-[0-9a-f]{40}$#\1#p')
+            [ -n "$PR" ] || { echo "cannot parse PR from $MG_HEAD_REF"; exit 1; }
+            echo "merge_group head_ref=$MG_HEAD_REF head_sha=$MG_HEAD_SHA base_ref=$MG_BASE_REF base_sha=$MG_BASE_SHA pr=$PR"
+          else
+            PR=$PR_NUMBER
+            echo "pull_request_target pr=$PR head=$PR_HEAD"
+          fi
+          labels=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name')
+          echo "labels: $labels"
+          if printf '%s\n' "$labels" | grep -qx deny; then echo "DENY pr=$PR"; exit 1; fi
+          echo "ALLOW pr=$PR"
