@@ -1,0 +1,9 @@
+name: hello-prt
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hello
